@@ -129,7 +129,14 @@ textarea.f{min-height:110px;resize:vertical}
     </form>
     <p class="hint" id="sHint"></p>
     <div class="results" id="results"></div>
-    <p class="hint" style="margin-top:18px">찾는 책이 없나요? <button class="btn" id="manualBtn" style="min-height:36px">직접 입력하기</button></p>
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+      <p class="hint" style="margin:0 0 10px">검색이 안 되면, 책 뒷면 바코드를 찍으세요. 바코드의 ISBN으로 교보문고 표지를 불러와요.</p>
+      <div class="row">
+        <label class="btn pri" style="display:inline-flex;align-items:center;margin:0;color:#fff;font-size:16px">바코드 찍어서 추가<input type="file" id="scanFile" accept="image/*" capture="environment" hidden></label>
+        <button class="btn" id="manualBtn" type="button">직접 입력하기</button>
+      </div>
+      <p class="hint" id="scanMsg" aria-live="polite"></p>
+    </div>
   </div>
 </dialog>
 
@@ -300,7 +307,7 @@ async function searchKakao(q,key=kk){
   const j=await r.json();
   return (j.documents||[]).map(d=>({title:d.title,author:(d.authors||[]).join(', '),pages:'',isbn:(d.isbn||'').split(' ').find(x=>x.length===13)||(d.isbn||'').trim(),pub:(d.publisher||'')+' '+(d.datetime||'').slice(0,4),cover:d.thumbnail||''}));
 }
-const hintText=()=>kk?'카카오 책 검색에서 찾아요. 표지는 교보문고 표지를 먼저 보여 줘요.':'지금은 Google Books와 Open Library에서 찾아요. 한국 책이 잘 안 나오면 설정에서 카카오 키를 넣어 주세요.';
+const hintText=()=>kk?'카카오 책 검색에서 찾아요. 표지는 교보문고 표지를 먼저 보여 줘요.':'제목이나 저자로 찾아요. 한국 책이 안 나오면 아래에서 바코드를 찍거나, 바코드 아래 숫자(ISBN)를 검색창에 넣어 주세요.';
 let found=[];
 $('#searchForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('#sq').value.trim();if(!q)return;
@@ -309,8 +316,9 @@ $('#searchForm').addEventListener('submit',async e=>{
   if(kk){try{found=await searchKakao(q)}catch(err){errs.push('카카오: '+err.message)}}
   if(!found.length){try{found=await searchGoogle(q)}catch(err){errs.push('Google Books: '+(/429/.test(err.message)?'오늘 무료 사용량이 다 찼어요':err.message))}}
   if(!found.length){try{found=await searchOL(q)}catch(err){errs.push('Open Library: '+err.message)}}
+  const qi=q.replace(/[-\s]/g,'');if(!found.length&&isIsbn(qi)){await addByIsbn(qi);return}
   found.sort((a,b)=>((isbn13(b)||b.cover)?1:0)-((isbn13(a)||a.cover)?1:0));
-  $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:('검색 결과가 없어요.'+(errs.length?' '+errs.join(' / ')+'.':'')+(kk?' 직접 입력할 수도 있어요.':' 설정에서 카카오 키를 넣으면 한국 책을 잘 찾아요.'));
+  $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:('검색 결과가 없어요.'+(errs.length?' '+errs.join(' / ')+'.':'')+' 아래에서 바코드를 찍거나 ISBN 숫자로 검색해 보세요.');
   $('#results').innerHTML=found.map((b,i)=>`<div class="res"><div class="cover">${coverHTML(b)}</div><div><b>${esc(b.title)}</b><small>${esc(b.author)} · ${esc(b.pub)}</small></div><button class="btn" data-pick="${i}">추가</button></div>`).join('');
 });
 $('#results').addEventListener('click',e=>{
@@ -318,6 +326,36 @@ $('#results').addEventListener('click',e=>{
   const b={id:uid(),added:Date.now(),status:'want',rating:0,...found[i]};
   books.push(b);save();$('#dlgAdd').close();render();openBook(b.id);toast('서재에 꽂았어요');
 });
+/* --- ISBN·바코드로 추가 (키 없이) --- */
+const isIsbn=v=>/^97[89]\d{10}$/.test(v);
+async function addByIsbn(i){
+  const b={id:uid(),added:Date.now(),status:'want',rating:0,title:'',author:'',isbn:i,cover:''};
+  try{const r=await Promise.race([searchGoogle(i),new Promise((_,no)=>setTimeout(()=>no(0),5000))]);if(r[0])Object.assign(b,{title:r[0].title,author:r[0].author,pages:r[0].pages,cover:r[0].cover})}catch(e){}
+  if(!b.title&&kk){try{const r=await searchKakao(i);if(r[0])Object.assign(b,{title:r[0].title,author:r[0].author,cover:r[0].cover})}catch(e){}}
+  if(!b.title){try{const r=await searchOL(i);if(r[0])Object.assign(b,{title:r[0].title,author:r[0].author,pages:r[0].pages})}catch(e){}}
+  const named=!!b.title;if(!named)b.title='제목 없음';
+  books.push(b);save();$('#dlgAdd').close();render();openBook(b.id);
+  if(!named){$('#fTitle').value='';$('#fTitle').placeholder='제목을 입력해 주세요';$('#fTitle').focus()}
+  toast(named?'서재에 꽂았어요':'표지를 불러왔어요. 제목만 적어 주세요');
+}
+async function readBarcode(file){
+  const bmp=await createImageBitmap(file);
+  if('BarcodeDetector' in window){
+    try{const d=new BarcodeDetector({formats:['ean_13']});const r=await d.detect(bmp);const v=r.map(x=>x.rawValue).find(isIsbn);if(v)return v}catch(e){}
+  }
+  if(!window.ZXing)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  const c=document.createElement('canvas'),k=Math.min(1,1600/Math.max(bmp.width,bmp.height));c.width=bmp.width*k;c.height=bmp.height*k;c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const img=new Image();img.src=c.toDataURL('image/jpeg',.9);await img.decode();
+  const hints=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13]],[ZXing.DecodeHintType.TRY_HARDER,true]]);
+  const res=await new ZXing.BrowserMultiFormatReader(hints).decodeFromImageElement(img);
+  return isIsbn(res.getText())?res.getText():'';
+}
+$('#scanFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('#scanMsg').textContent='바코드를 읽는 중…';
+  let i='';try{i=await readBarcode(f)}catch(err){}
+  if(!i){$('#scanMsg').textContent='바코드를 못 읽었어요. 바코드가 화면 가운데에 크고 선명하게 나오게 다시 찍어 주세요. 바코드 아래 숫자(978…)를 검색창에 적어도 돼요.';return}
+  $('#scanMsg').textContent='ISBN '+i+' 을(를) 읽었어요. 책 정보를 찾는 중…';await addByIsbn(i);$('#scanMsg').textContent='';
+};
 $('#manualBtn').onclick=()=>{const b={id:uid(),added:Date.now(),status:'want',title:$('#sq').value.trim()||'제목 없음',author:'',cover:''};books.push(b);save();$('#dlgAdd').close();render();openBook(b.id)};
 
 /* --- 상세 --- */
