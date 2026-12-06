@@ -141,6 +141,7 @@ textarea.f{min-height:110px;resize:vertical}
         <div class="cover" id="bCover"></div>
         <label for="bFile" style="margin-top:10px">표지 이미지 바꾸기</label>
         <input type="file" id="bFile" accept="image/*" style="font-size:13px;width:100%">
+        <a class="btn" id="kyobo" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;margin-top:10px;text-decoration:none;color:var(--ink)">교보문고에서 보기</a>
       </div>
       <div>
         <label for="fTitle">제목</label><input class="f" id="fTitle">
@@ -148,6 +149,7 @@ textarea.f{min-height:110px;resize:vertical}
         <div class="g2">
           <div><label for="fStatus">상태</label><select class="f" id="fStatus"></select></div>
           <div><label for="fPages">쪽수</label><input class="f" id="fPages" type="number" min="0" inputmode="numeric"></div>
+          <div style="grid-column:1/-1"><label for="fIsbn">ISBN (13자리, 넣으면 교보문고 표지를 불러와요)</label><input class="f" id="fIsbn" inputmode="numeric" placeholder="978…" autocomplete="off"></div>
           <div><label for="fStart">시작한 날</label><input class="f" id="fStart" type="date"></div>
           <div><label for="fEnd">다 읽은 날</label><input class="f" id="fEnd" type="date"></div>
         </div>
@@ -196,11 +198,20 @@ try{const raw=localStorage.getItem(KEY);books=raw?JSON.parse(raw):SAMPLES}catch(
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(books))}catch(e){toast('저장 공간이 부족해요. 백업을 받아 주세요.')}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
 
+const isbn13=b=>{const v=String(b.isbn||'').replace(/[^0-9]/g,'');return /^97[89]\d{10}$/.test(v)?v:''};
+const kyoboCover=i=>`https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/${i}.jpg`;
+const kyoboLink=b=>'https://search.kyobobook.co.kr/search?keyword='+encodeURIComponent(isbn13(b)||((b.title||'')+' '+(b.author||'')).trim());
+/* 표지 순서: 직접 올린 사진 → 교보문고(ISBN) → 검색에서 받은 표지 → 색깔 표지 */
+function imgTag(b){
+  const own=String(b.cover||'').startsWith('data:'),i=isbn13(b);
+  const list=own?[b.cover]:[i&&kyoboCover(i),b.cover].filter(Boolean);
+  if(!list.length)return '';
+  return `<img src="${esc(list[0])}" data-alt="${esc(list[1]||'')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()" onload="if(this.naturalWidth<5){if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.remove()}">`;
+}
 function coverHTML(b,badge){
   const c=PAL[[...(b.title||'')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%PAL.length];
   const fb=`<div class="fallback" style="background:${c}"><b>${esc(b.title)}</b><i>${esc(b.author)}</i></div>`;
-  const img=b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<5)this.remove()">`:'';
-  return fb+img+(badge?`<span class="badge">${esc(badge)}</span>`:'');
+  return fb+imgTag(b)+(badge?`<span class="badge">${esc(badge)}</span>`:'');
 }
 function stats(){
   const y=String(new Date().getFullYear());
@@ -243,7 +254,7 @@ function render(){
       rows[rows.length-1].push({b,w,h});used+=w+3;
     }
     html+=rows.map(r=>'<div class="srow">'+r.map(({b,w,h})=>{
-      const img=b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<5)this.remove()">`:'';
+      const img=imgTag(b);
       return `<button class="spine${b.id===justShelved?' new':''}" data-id="${esc(b.id)}" style="width:${w}px;height:${h}px;background:${PAL[hash(b.title)%PAL.length]}" aria-label="${esc(b.title)}${b.rating?', 별점 '+b.rating:''}" title="${esc(b.title)} · ${esc(b.author)}">${img}<span class="sp-o"></span><span class="sp-t"><span>${esc(b.title)}</span></span>${b.rating?`<span class="sp-r">${b.rating}★</span>`:''}</button>`}).join('')+'</div>').join('').replace(/<\/div>$/,'<span class="bookend" aria-hidden="true"></span></div>')+'</div>';
   }
   sh.innerHTML=html;justShelved=null;
@@ -269,7 +280,7 @@ async function searchOL(q){
   return (j.docs||[]).map(d=>({title:d.title,author:(d.author_name||[]).join(', '),pages:d.number_of_pages_median||'',isbn:(d.isbn||[])[0]||'',pub:String(d.first_publish_year||''),cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`:''}));
 }
 try{localStorage.removeItem('reading-log-ttb')}catch(e){}
-const hintText=()=>'Google Books에서 찾고, 없으면 Open Library에서 찾아요.';
+const hintText=()=>'책 정보는 Google Books와 Open Library에서 찾고, 표지는 교보문고 표지를 먼저 보여 줘요.';
 let found=[];
 $('#searchForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('#sq').value.trim();if(!q)return;
@@ -277,7 +288,7 @@ $('#searchForm').addEventListener('submit',async e=>{
   found=[];
   try{found=await searchGoogle(q)}catch(err){}
   if(!found.length){try{found=await searchOL(q)}catch(err){}}
-  found.sort((a,b)=>(b.cover?1:0)-(a.cover?1:0));
+  found.sort((a,b)=>((isbn13(b)||b.cover)?1:0)-((isbn13(a)||a.cover)?1:0));
   $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:'검색 결과가 없어요. 인터넷 연결을 확인하거나 직접 입력해 주세요.';
   $('#results').innerHTML=found.map((b,i)=>`<div class="res"><div class="cover">${coverHTML(b)}</div><div><b>${esc(b.title)}</b><small>${esc(b.author)} · ${esc(b.pub)}</small></div><button class="btn" data-pick="${i}">추가</button></div>`).join('');
 });
@@ -297,15 +308,16 @@ function openBook(id){
   cur=books.find(b=>b.id===id);if(!cur)return;newCover=null;
   $('#bTitle').textContent=cur.title;$('#bCover').innerHTML=coverHTML(cur);
   $('#fTitle').value=cur.title||'';$('#fAuthor').value=cur.author||'';$('#fStatus').value=cur.status;
-  $('#fPages').value=cur.pages||'';$('#fStart').value=cur.start||'';$('#fEnd').value=cur.end||'';
+  $('#fPages').value=cur.pages||'';$('#fIsbn').value=cur.isbn||'';$('#kyobo').href=kyoboLink(cur);$('#fStart').value=cur.start||'';$('#fEnd').value=cur.end||'';
   $('#fQuote').value=cur.quote||'';$('#fNote').value=cur.note||'';$('#bFile').value='';
   rating=cur.rating||0;drawRate();$('#dlgBook').showModal();
 }
 $('#fStatus').onchange=e=>{const v=e.target.value;if(v==='reading'&&!$('#fStart').value)$('#fStart').value=today();if(v==='done'&&!$('#fEnd').value)$('#fEnd').value=today()};
+$('#fIsbn').addEventListener('input',()=>{const t={...cur,isbn:$('#fIsbn').value,title:$('#fTitle').value,author:$('#fAuthor').value,cover:newCover||cur.cover};$('#bCover').innerHTML=coverHTML(t);$('#kyobo').href=kyoboLink(t)});
 $('#bFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),w=360,h=Math.round(img.height*w/img.width);c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);newCover=c.toDataURL('image/jpeg',.82);$('#bCover').innerHTML=coverHTML({...cur,cover:newCover})};img.src=URL.createObjectURL(f)};
 $('#saveBtn').onclick=()=>{
   if(cur.status!=='done'&&$('#fStatus').value==='done')justShelved=cur.id;
-  Object.assign(cur,{title:$('#fTitle').value.trim()||'제목 없음',author:$('#fAuthor').value.trim(),status:$('#fStatus').value,pages:$('#fPages').value,start:$('#fStart').value,end:$('#fEnd').value,quote:$('#fQuote').value,note:$('#fNote').value,rating});
+  Object.assign(cur,{title:$('#fTitle').value.trim()||'제목 없음',author:$('#fAuthor').value.trim(),status:$('#fStatus').value,pages:$('#fPages').value,isbn:$('#fIsbn').value.replace(/[^0-9Xx]/g,''),start:$('#fStart').value,end:$('#fEnd').value,quote:$('#fQuote').value,note:$('#fNote').value,rating});
   if(newCover)cur.cover=newCover;delete cur.sample;const msg=justShelved?'다 읽은 책장에 꽂았어요':'저장했어요';save();$('#dlgBook').close();render();toast(msg);
 };
 let lastDel=null;
