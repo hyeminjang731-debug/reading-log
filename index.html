@@ -54,6 +54,22 @@ button{cursor:pointer}
 .meta b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:500}
 .meta span{color:var(--mute)}
 .stars{color:#e8a33a;letter-spacing:1px}
+.sh{font-size:24px;margin:26px 0 0}
+.sh small{font:14px "IBM Plex Sans KR",sans-serif;color:var(--mute);margin-left:8px;letter-spacing:0}
+.case{--back:light-dark(#3b2717,#1d130b);margin-top:14px;background:var(--back);border:12px solid var(--oak);border-top-width:18px;border-radius:4px;padding:0 16px;box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 14px 24px -14px rgba(0,0,0,.5)}
+.srow{display:flex;align-items:flex-end;gap:3px;padding-top:24px;border-bottom:14px solid var(--oak);margin:0 -16px;padding-inline:16px;box-shadow:0 1px 0 var(--oakd)}
+.srow:last-child{border-bottom:0}
+.bookend{flex:none;width:12px;height:84px;margin-left:2px;border-radius:2px 2px 0 0;background:linear-gradient(90deg,#9aa0a3,#5b6164);box-shadow:-3px 0 4px rgba(0,0,0,.35)}
+.spine{position:relative;flex:none;border:0;padding:0;border-radius:3px 3px 0 0;overflow:hidden;color:#fff;box-shadow:inset -4px 0 6px rgba(0,0,0,.4),inset 2px 0 0 rgba(255,255,255,.18);transition:transform .2s}
+.spine:hover,.spine:focus-visible{transform:translateY(-12px)}
+.spine img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left center}
+.sp-o{position:absolute;inset:0;background:linear-gradient(transparent 10px,rgba(255,215,130,.75) 10px 12px,transparent 12px calc(100% - 22px),rgba(255,215,130,.75) calc(100% - 22px) calc(100% - 20px),transparent calc(100% - 20px)),linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.25) 45%,rgba(0,0,0,.55))}
+.sp-t{position:absolute;inset:18px 0 28px;display:flex;justify-content:center;align-items:flex-start}
+.sp-t span{writing-mode:vertical-rl;max-height:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 13px/1.1 "Gowun Batang",serif;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.sp-r{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;color:#f5c862}
+.spine.new{animation:shelve .7s cubic-bezier(.2,.8,.3,1.2)}
+@keyframes shelve{from{transform:translateY(-70px) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.spine{transition:none}.spine.new{animation:none}}
 .empty{padding:50px 10px;text-align:center;color:var(--mute)}
 .sample{font-size:13px;color:var(--mute);padding:0 max(4vw,16px)}
 dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);width:min(680px,94vw);max-height:90vh}
@@ -88,7 +104,7 @@ textarea.f{min-height:110px;resize:vertical}
   </div>
   <div class="row" style="margin-top:16px">
     <button class="btn pri" id="addBtn">+ 책 추가</button>
-    <button class="btn ghost" id="backupBtn">설정 / 백업</button>
+    <button class="btn ghost" id="backupBtn">백업 / 복원</button>
   </div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
 </header>
@@ -125,7 +141,6 @@ textarea.f{min-height:110px;resize:vertical}
         <div class="cover" id="bCover"></div>
         <label for="bFile" style="margin-top:10px">표지 이미지 바꾸기</label>
         <input type="file" id="bFile" accept="image/*" style="font-size:13px;width:100%">
-        <button class="btn" type="button" id="aladinCover" style="width:100%;margin-top:10px">알라딘 표지로 바꾸기</button>
       </div>
       <div>
         <label for="fTitle">제목</label><input class="f" id="fTitle">
@@ -149,14 +164,8 @@ textarea.f{min-height:110px;resize:vertical}
 </dialog>
 
 <dialog id="dlgBackup">
-  <div class="dh"><h2>설정 / 백업</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="dh"><h2>백업 / 복원</h2><button class="x" data-close aria-label="닫기">×</button></div>
   <div class="db">
-    <h3 style="font-size:20px">알라딘 책 검색</h3>
-    <p>알라딘 TTB 키를 넣으면 한국 책을 알라딘에서 먼저 찾고, 표지도 더 선명하게 가져와요. 키는 <a href="https://www.aladin.co.kr/ttb/wblog_manage.aspx" target="_blank" rel="noopener">알라딘 TTB 관리 페이지</a>에서 무료로 받을 수 있어요(하루 5,000회).</p>
-    <label for="ttbKey">TTB 키</label>
-    <div class="row"><input class="f" id="ttbKey" style="flex:1 1 220px" placeholder="ttbxxxxxxxx0000" autocomplete="off" spellcheck="false"><button class="btn pri" id="ttbSave" type="button">저장</button><button class="btn" id="ttbTest" type="button">연결 확인</button></div>
-    <p class="hint" id="ttbMsg">키는 이 브라우저에만 저장되고, 백업 파일에는 들어가지 않아요.</p>
-    <h3 style="font-size:20px;margin-top:22px">백업 / 복원</h3>
     <p>기록은 이 브라우저에 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 받아 두세요.</p>
     <div class="row"><button class="btn pri" id="expBtn">백업 파일 받기</button>
     <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:16px">백업 파일 불러오기<input type="file" id="impFile" accept=".json,application/json" hidden></label></div>
@@ -181,7 +190,8 @@ const SAMPLES=[
  {title:'Klara and the Sun',author:'Kazuo Ishiguro',isbn:'9780593318171',status:'done',rating:4,end:'2026-08-21',pages:303}
 ].map((b,i)=>({id:'s'+i,sample:true,added:Date.now()-i*1e6,cover:`https://covers.openlibrary.org/b/isbn/${b.isbn}-L.jpg?default=false`,...b}));
 
-let books=[],tab='all',cur=null;
+let books=[],tab='all',cur=null,justShelved=null;
+const hash=t=>[...String(t||'')].reduce((a,ch)=>(a*31+ch.charCodeAt(0))>>>0,7);
 try{const raw=localStorage.getItem(KEY);books=raw?JSON.parse(raw):SAMPLES}catch(e){books=SAMPLES}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(books))}catch(e){toast('저장 공간이 부족해요. 백업을 받아 주세요.')}};
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
@@ -212,12 +222,31 @@ function render(){
   const cmp={added:(a,b)=>b.added-a.added,finished:(a,b)=>(b.end||'').localeCompare(a.end||''),rating:(a,b)=>(b.rating||0)-(a.rating||0),title:(a,b)=>a.title.localeCompare(b.title,'ko')}[s];
   list.sort(cmp);
   if(!list.length){$('#shelf').innerHTML=`<div class="empty"><h3 style="font-size:24px;margin-bottom:8px">${books.length?'조건에 맞는 책이 없어요':'아직 꽂힌 책이 없어요'}</h3><p>‘+ 책 추가’로 첫 책을 꽂아 보세요.</p></div>`;return}
-  const per=Math.max(2,Math.floor(($('#shelf').clientWidth-28)/130));
+  const face=list.filter(b=>b.status!=='done'),shelved=list.filter(b=>b.status==='done');
+  const sh=$('#shelf'),pad=parseFloat(getComputedStyle(sh).paddingLeft)||16,W=sh.clientWidth-pad*2;
   let html='';
-  for(let i=0;i<list.length;i+=per){
-    html+='<div class="plank">'+list.slice(i,i+per).map(b=>`<button class="book" data-id="${esc(b.id)}"><div class="cover">${coverHTML(b,tab==='all'?ST[b.status]:'')}</div><div class="meta"><b>${esc(b.title)}</b><span>${esc(b.author)}</span>${b.rating?`<div class="stars" aria-label="별점 ${b.rating}">${'★'.repeat(b.rating)}</div>`:''}</div></button>`).join('')+'</div>';
+  if(face.length){
+    if(shelved.length)html+='<h2 class="sh">책상 위의 책</h2>';
+    const per=Math.max(2,Math.floor((W-28)/130));
+    for(let i=0;i<face.length;i+=per){
+      html+='<div class="plank">'+face.slice(i,i+per).map(b=>`<button class="book" data-id="${esc(b.id)}"><div class="cover">${coverHTML(b,tab==='all'?ST[b.status]:'')}</div><div class="meta"><b>${esc(b.title)}</b><span>${esc(b.author)}</span>${b.rating?`<div class="stars" aria-label="별점 ${b.rating}">${'★'.repeat(b.rating)}</div>`:''}</div></button>`).join('')+'</div>';
+    }
   }
-  $('#shelf').innerHTML=html;
+  if(shelved.length){
+    const pg=shelved.reduce((a,b)=>a+(+b.pages||0),0);
+    html+=`<h2 class="sh">다 읽은 책 ${shelved.length}권${pg?`<small>${pg.toLocaleString()}쪽</small>`:''}</h2><div class="case">`;
+    const inner=W-24-32,small=W<520,rows=[[]];let used=0;
+    for(const b of shelved){
+      const hs=hash(b.title+b.id),w=b.pages?Math.max(small?24:28,Math.min(small?44:56,Math.round(+b.pages/(small?11:9)))):(small?30:36);
+      const h=(small?135:165)+hs%(small?35:45);
+      if(used+w>inner&&rows[rows.length-1].length){rows.push([]);used=0}
+      rows[rows.length-1].push({b,w,h});used+=w+3;
+    }
+    html+=rows.map(r=>'<div class="srow">'+r.map(({b,w,h})=>{
+      const img=b.cover?`<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<5)this.remove()">`:'';
+      return `<button class="spine${b.id===justShelved?' new':''}" data-id="${esc(b.id)}" style="width:${w}px;height:${h}px;background:${PAL[hash(b.title)%PAL.length]}" aria-label="${esc(b.title)}${b.rating?', 별점 '+b.rating:''}" title="${esc(b.title)} · ${esc(b.author)}">${img}<span class="sp-o"></span><span class="sp-t"><span>${esc(b.title)}</span></span>${b.rating?`<span class="sp-r">${b.rating}★</span>`:''}</button>`}).join('')+'</div>').join('').replace(/<\/div>$/,'<span class="bookend" aria-hidden="true"></span></div>')+'</div>';
+  }
+  sh.innerHTML=html;justShelved=null;
 }
 
 /* --- 검색 --- */
@@ -239,45 +268,17 @@ async function searchOL(q){
   const j=await r.json();
   return (j.docs||[]).map(d=>({title:d.title,author:(d.author_name||[]).join(', '),pages:d.number_of_pages_median||'',isbn:(d.isbn||[])[0]||'',pub:String(d.first_publish_year||''),cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`:''}));
 }
-const TTBK='reading-log-ttb';
-let ttb='';try{ttb=localStorage.getItem(TTBK)||''}catch(e){}
-const decode=s=>{const t=document.createElement('textarea');t.innerHTML=s||'';return t.value};
-function jsonp(url,ms=9000){return new Promise((ok,no)=>{
-  const cb='__al'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const sc=document.createElement('script');let done=false;
-  const end=()=>{done=true;delete window[cb];sc.remove()};
-  window[cb]=d=>{end();ok(d)};
-  sc.onerror=()=>{if(!done){end();no(new Error('load'))}};
-  setTimeout(()=>{if(!done){end();no(new Error('timeout'))}},ms);
-  sc.src=url+'&output=js&callback='+cb;document.head.appendChild(sc)})}
-async function aladin(path,params){
-  const qs=Object.entries({ttbkey:ttb,Version:'20131101',Cover:'Big',...params}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
-  let d;
-  try{d=await jsonp('https://www.aladin.co.kr/ttb/api/'+path+'?'+qs)}
-  catch(e){if(location.protocol==='https:')throw e;d=await jsonp('http://www.aladin.co.kr/ttb/api/'+path+'?'+qs)}
-  if(d&&d.errorCode)throw new Error(d.errorMessage||'aladin error '+d.errorCode);
-  return (d.item||[]).map(it=>({title:decode(it.title),author:decode(it.author).replace(/\s*\([^)]*\)/g,'').replace(/\s*,\s*/g,', ').trim(),
-    pages:(it.subInfo&&it.subInfo.itemPage)||'',isbn:it.isbn13||it.isbn||'',pub:decode(it.publisher)+' '+(it.pubDate||'').slice(0,4),
-    cover:(it.cover||'').replace('http://','https://'),link:it.link||''}));
-}
-async function searchAladin(q){
-  const isbn=q.replace(/[-\s]/g,'');
-  if(/^\d{13}$/.test(isbn))return aladin('ItemLookUp.aspx',{ItemIdType:'ISBN13',ItemId:isbn,OptResult:'subInfo'});
-  if(/^\d{9}[\dXx]$/.test(isbn))return aladin('ItemLookUp.aspx',{ItemIdType:'ISBN',ItemId:isbn,OptResult:'subInfo'});
-  return aladin('ItemSearch.aspx',{Query:q,QueryType:'Keyword',SearchTarget:'Book',MaxResults:20,start:1});
-}
-const hintText=()=>ttb?'알라딘에서 먼저 찾고, 없으면 Google Books와 Open Library에서 찾아요.':'Google Books에서 찾고, 없으면 Open Library에서 찾아요. 설정에서 알라딘 키를 넣으면 한국 책을 더 잘 찾아요.';
+try{localStorage.removeItem('reading-log-ttb')}catch(e){}
+const hintText=()=>'Google Books에서 찾고, 없으면 Open Library에서 찾아요.';
 let found=[];
 $('#searchForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('#sq').value.trim();if(!q)return;
   $('#sHint').textContent='찾는 중…';$('#results').innerHTML='';
-  found=[];let alErr='';
-  if(ttb){try{found=await searchAladin(q)}catch(err){alErr=err.message}}
-  if(!found.length){try{found=await searchGoogle(q)}catch(err){}}
+  found=[];
+  try{found=await searchGoogle(q)}catch(err){}
   if(!found.length){try{found=await searchOL(q)}catch(err){}}
   found.sort((a,b)=>(b.cover?1:0)-(a.cover?1:0));
   $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:'검색 결과가 없어요. 인터넷 연결을 확인하거나 직접 입력해 주세요.';
-  if(alErr)$('#sHint').textContent+=` (알라딘 오류: ${alErr})`;
   $('#results').innerHTML=found.map((b,i)=>`<div class="res"><div class="cover">${coverHTML(b)}</div><div><b>${esc(b.title)}</b><small>${esc(b.author)} · ${esc(b.pub)}</small></div><button class="btn" data-pick="${i}">추가</button></div>`).join('');
 });
 $('#results').addEventListener('click',e=>{
@@ -301,20 +302,11 @@ function openBook(id){
   rating=cur.rating||0;drawRate();$('#dlgBook').showModal();
 }
 $('#fStatus').onchange=e=>{const v=e.target.value;if(v==='reading'&&!$('#fStart').value)$('#fStart').value=today();if(v==='done'&&!$('#fEnd').value)$('#fEnd').value=today()};
-$('#aladinCover').onclick=async()=>{
-  if(!ttb){toast('설정에서 알라딘 TTB 키를 먼저 넣어 주세요');return}
-  const btn=$('#aladinCover');btn.disabled=true;btn.textContent='찾는 중…';
-  try{const q=(cur.isbn&&/^\d{10,13}$/.test(cur.isbn))?cur.isbn:($('#fTitle').value+' '+$('#fAuthor').value).trim();
-    const r=(await searchAladin(q)).filter(b=>b.cover);
-    if(!r.length)toast('알라딘에서 표지를 찾지 못했어요');
-    else{newCover=r[0].cover;if(!cur.isbn)cur.isbn=r[0].isbn;if(!$('#fPages').value&&r[0].pages)$('#fPages').value=r[0].pages;$('#bCover').innerHTML=coverHTML({...cur,cover:newCover});toast('표지를 찾았어요. 저장을 누르면 바뀌어요')}
-  }catch(err){toast('알라딘 오류: '+err.message)}
-  btn.disabled=false;btn.textContent='알라딘 표지로 바꾸기';
-};
 $('#bFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),w=360,h=Math.round(img.height*w/img.width);c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);newCover=c.toDataURL('image/jpeg',.82);$('#bCover').innerHTML=coverHTML({...cur,cover:newCover})};img.src=URL.createObjectURL(f)};
 $('#saveBtn').onclick=()=>{
+  if(cur.status!=='done'&&$('#fStatus').value==='done')justShelved=cur.id;
   Object.assign(cur,{title:$('#fTitle').value.trim()||'제목 없음',author:$('#fAuthor').value.trim(),status:$('#fStatus').value,pages:$('#fPages').value,start:$('#fStart').value,end:$('#fEnd').value,quote:$('#fQuote').value,note:$('#fNote').value,rating});
-  if(newCover)cur.cover=newCover;delete cur.sample;save();$('#dlgBook').close();render();toast('저장했어요');
+  if(newCover)cur.cover=newCover;delete cur.sample;const msg=justShelved?'다 읽은 책장에 꽂았어요':'저장했어요';save();$('#dlgBook').close();render();toast(msg);
 };
 let lastDel=null;
 $('#delBtn').onclick=()=>{lastDel={b:cur,i:books.indexOf(cur)};books=books.filter(b=>b!==cur);save();$('#dlgBook').close();render();
@@ -328,16 +320,10 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{cons
 
 /* --- 공통 --- */
 $('#addBtn').onclick=()=>{$('#sHint').textContent=hintText();$('#results').innerHTML='';$('#sq').value='';$('#dlgAdd').showModal();$('#sq').focus()};
-$('#backupBtn').onclick=()=>{$('#ttbKey').value=ttb;$('#dlgBackup').showModal()};
-$('#ttbSave').onclick=()=>{ttb=$('#ttbKey').value.trim();try{ttb?localStorage.setItem(TTBK,ttb):localStorage.removeItem(TTBK)}catch(e){}$('#ttbMsg').textContent=ttb?'저장했어요. 이제 알라딘에서 먼저 찾아요.':'키를 지웠어요.'};
-$('#ttbTest').onclick=async()=>{const k=$('#ttbKey').value.trim();if(!k){$('#ttbMsg').textContent='키를 먼저 입력해 주세요.';return}
-  const old=ttb;ttb=k;$('#ttbMsg').textContent='확인하는 중…';
-  try{const r=await searchAladin('채식주의자');$('#ttbMsg').textContent=r.length?`연결됐어요. 예: ${r[0].title}`:'연결은 됐지만 결과가 비어 있어요.'}
-  catch(err){$('#ttbMsg').textContent='연결 실패: '+err.message}
-  ttb=old;};
+$('#backupBtn').onclick=()=>$('#dlgBackup').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render()}});
-$('#shelf').addEventListener('click',e=>{const b=e.target.closest('.book');if(b)openBook(b.dataset.id)});
+$('#shelf').addEventListener('click',e=>{const b=e.target.closest('.book,.spine');if(b)openBook(b.dataset.id)});
 $('#q').addEventListener('input',render);$('#sort').addEventListener('change',render);
 let rw;const ro=new ResizeObserver(()=>{clearTimeout(rw);rw=setTimeout(render,80)});ro.observe($('#shelf'));
 render();
