@@ -61,6 +61,13 @@ label:first-child{margin-top:0}
 textarea.f{min-height:100px;resize:vertical}
 .rate button{border:0;background:none;font-size:28px;width:40px;height:44px;color:#c9bfae;padding:0}
 .rate button.on{color:#e8a33a}
+.dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.dates label{margin-top:12px}
+.pv{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:170px;padding:18px 12px 0;background:var(--back);border:8px solid var(--oak);border-top-width:10px;border-radius:4px;box-shadow:inset 0 0 30px rgba(0,0,0,.6);overflow:hidden}
+.pv span{flex:none;display:block;border-radius:2px 2px 0 0;overflow:hidden;opacity:.55;transition:height .25s,width .25s}
+.pv span.me{opacity:1;box-shadow:0 0 0 2px #f5c862}
+.pv img{display:block;width:100%;height:100%}
+@media(prefers-reduced-motion:reduce){.pv span{transition:none}}
 .seg{display:flex;gap:6px}.seg button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .foot{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line)}
@@ -91,11 +98,14 @@ textarea.f{min-height:100px;resize:vertical}
       <div><img class="big" id="dImg" alt=""><label class="btn" style="margin-top:10px;font-size:14px;min-height:36px;color:var(--ink)">사진 바꾸기<input type="file" id="reup" accept="image/*" hidden></label></div>
       <div>
         <label for="fTitle">제목</label><input class="f" id="fTitle" placeholder="책 제목">
-        <label for="fEnd">다 읽은 날</label><input class="f" id="fEnd" type="date">
+        <div class="dates"><div><label for="fStart">시작한 날</label><input class="f" id="fStart" type="date"></div><div><label for="fEnd">다 읽은 날</label><input class="f" id="fEnd" type="date"></div></div>
+        <p class="hint" id="dateMsg" style="margin:6px 0 0"></p>
         <label>별점</label><div class="rate" id="rate"></div>
         <label>책 크기</label><div class="seg" id="size"><button type="button" data-s="0.86">작게</button><button type="button" data-s="1">보통</button><button type="button" data-s="1.12">크게</button></div>
       </div>
     </div>
+    <label>책장에 꽂힌 모습 미리보기</label>
+    <div class="pv" id="pv" aria-hidden="true"></div>
     <label for="fNote">메모</label><textarea class="f" id="fNote" placeholder="기억하고 싶은 문장, 감상"></textarea>
   </div>
   <div class="foot">
@@ -127,7 +137,7 @@ const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMon
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 let books=[],cur=null,fresh=new Set();
-try{const raw=localStorage.getItem(KEY);books=raw?JSON.parse(raw):[{id:'seed',title:'포문',img:SEED,ratio:50/480,size:1,end:'',rating:0,note:'',added:Date.now()}]}catch(e){books=[]}
+try{const raw=localStorage.getItem(KEY);books=raw?JSON.parse(raw).map(b=>({...b,rating:Math.min(3,b.rating||0)})):[{id:'seed',title:'포문',img:SEED,ratio:50/480,size:1,end:'',rating:0,note:'',added:Date.now()}]}catch(e){books=[]}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(books));return true}catch(e){toast('저장 공간이 꽉 찼어요. 백업 파일을 받아 두세요.');return false}};
 function toast(m,undo){const t=$('#toast');t.textContent=m;if(undo){const b=document.createElement('button');b.className='btn';b.style.minHeight='34px';b.textContent='되돌리기';b.onclick=()=>{undo();t.classList.remove('on')};t.append(b)}t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),undo?6000:2400)}
 
@@ -174,17 +184,24 @@ cs.addEventListener('drop',e=>{e.preventDefault();cs.classList.remove('drop');ad
 
 /* 상세 */
 let rating=0,size=1,newImg=null;
-const drawRate=()=>{$('#rate').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-r="${n}" class="${n<=rating?'on':''}" aria-label="${n}점">★</button>`).join('')};
-const drawSize=()=>document.querySelectorAll('#size button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===size));
+const drawRate=()=>{$('#rate').innerHTML=[1,2,3].map(n=>`<button type="button" data-r="${n}" class="${n<=rating?'on':''}" aria-label="${n}점">★</button>`).join('')};
+const drawSize=()=>{document.querySelectorAll('#size button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===size));drawPv()};
+function drawPv(){
+  const i=books.indexOf(cur),base=118,list=books.slice(Math.max(0,i-3),i+4);
+  $('#pv').innerHTML=list.map(b=>{const me=b===cur,r=me&&newImg?newImg.ratio:b.ratio,img=me&&newImg?newImg.img:b.img,h=Math.round(base*(me?size:(b.size||1)));
+    return `<span class="${me?'me':''}" style="height:${h}px;width:${Math.max(8,Math.round(h*r))}px"><img src="${esc(img)}" alt=""></span>`}).join('');
+}
+function checkDates(){const a=$('#fStart').value,b=$('#fEnd').value,bad=a&&b&&b<a;$('#dateMsg').textContent=bad?'다 읽은 날이 시작한 날보다 앞이에요.':'';return !bad}
+$('#fStart').addEventListener('change',checkDates);$('#fEnd').addEventListener('change',checkDates);
 $('#rate').onclick=e=>{const r=+e.target.dataset.r;if(r){rating=rating===r?0:r;drawRate()}};
 $('#size').onclick=e=>{const s=+e.target.dataset.s;if(s){size=s;drawSize()}};
 function openBook(id){cur=books.find(b=>b.id===id);if(!cur)return;newImg=null;
   $('#dTitle').textContent=cur.title||'제목 없는 책';$('#dImg').src=cur.img;
-  $('#fTitle').value=cur.title||'';$('#fEnd').value=cur.end||'';$('#fNote').value=cur.note||'';
-  rating=cur.rating||0;size=cur.size||1;drawRate();drawSize();$('#dlg').showModal()}
+  $('#fTitle').value=cur.title||'';$('#fStart').value=cur.start||'';$('#fEnd').value=cur.end||'';checkDates();$('#fNote').value=cur.note||'';
+  rating=Math.min(3,cur.rating||0);size=cur.size||1;drawRate();drawSize();$('#dlg').showModal()}
 cs.addEventListener('click',e=>{const s=e.target.closest('.spine');if(s)openBook(s.dataset.id)});
-$('#reup').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{newImg=await loadSpine(f);$('#dImg').src=newImg.img}catch(err){toast('사진을 읽지 못했어요')}};
-$('#save').onclick=()=>{Object.assign(cur,{title:$('#fTitle').value.trim(),end:$('#fEnd').value,note:$('#fNote').value,rating,size},newImg||{});save();$('#dlg').close();render();toast('저장했어요')};
+$('#reup').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{newImg=await loadSpine(f);$('#dImg').src=newImg.img;drawPv()}catch(err){toast('사진을 읽지 못했어요')}};
+$('#save').onclick=()=>{if(!checkDates()){$('#fEnd').focus();return}Object.assign(cur,{title:$('#fTitle').value.trim(),start:$('#fStart').value,end:$('#fEnd').value,note:$('#fNote').value,rating,size},newImg||{});save();$('#dlg').close();render();toast('저장했어요')};
 const move=d=>{const i=books.indexOf(cur),j=i+d;if(j<0||j>=books.length)return;[books[i],books[j]]=[books[j],books[i]];save();render()};
 $('#mvL').onclick=()=>move(-1);$('#mvR').onclick=()=>move(1);
 $('#del').onclick=()=>{const b=cur,i=books.indexOf(b);books.splice(i,1);save();$('#dlg').close();render();toast('책장에서 뺐어요',()=>{books.splice(i,0,b);save();render()})};
