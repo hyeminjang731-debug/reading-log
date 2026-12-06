@@ -104,7 +104,7 @@ textarea.f{min-height:110px;resize:vertical}
   </div>
   <div class="row" style="margin-top:16px">
     <button class="btn pri" id="addBtn">+ 책 추가</button>
-    <button class="btn ghost" id="backupBtn">백업 / 복원</button>
+    <button class="btn ghost" id="backupBtn">설정 / 백업</button>
   </div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
 </header>
@@ -166,8 +166,19 @@ textarea.f{min-height:110px;resize:vertical}
 </dialog>
 
 <dialog id="dlgBackup">
-  <div class="dh"><h2>백업 / 복원</h2><button class="x" data-close aria-label="닫기">×</button></div>
+  <div class="dh"><h2>설정 / 백업</h2><button class="x" data-close aria-label="닫기">×</button></div>
   <div class="db">
+    <h3 style="font-size:20px">카카오 책 검색</h3>
+    <p>Google Books는 키 없이 쓰면 무료 사용량이 자주 바닥나고, 한국 책은 잘 못 찾아요. 카카오 REST API 키를 넣으면 한국 책을 카카오(다음 책)에서 먼저 찾아요.</p>
+    <ol style="padding-left:20px;margin:6px 0">
+      <li><a href="https://developers.kakao.com" target="_blank" rel="noopener">developers.kakao.com</a>에 카카오 계정으로 로그인</li>
+      <li>내 애플리케이션 → 애플리케이션 추가하기 (이름은 아무거나, 예: 나의 서재)</li>
+      <li>앱 키 화면에서 <b>REST API 키</b>를 복사해 아래에 붙여 넣기</li>
+    </ol>
+    <label for="kkKey">카카오 REST API 키</label>
+    <div class="row"><input class="f" id="kkKey" style="flex:1 1 220px" autocomplete="off" spellcheck="false"><button class="btn pri" id="kkSave" type="button">저장</button><button class="btn" id="kkTest" type="button">연결 확인</button></div>
+    <p class="hint" id="kkMsg">키는 이 브라우저에만 저장되고, 백업 파일에는 들어가지 않아요.</p>
+    <h3 style="font-size:20px;margin-top:22px">백업 / 복원</h3>
     <p>기록은 이 브라우저에 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 받아 두세요.</p>
     <div class="row"><button class="btn pri" id="expBtn">백업 파일 받기</button>
     <label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink);font-size:16px">백업 파일 불러오기<input type="file" id="impFile" accept=".json,application/json" hidden></label></div>
@@ -280,16 +291,26 @@ async function searchOL(q){
   return (j.docs||[]).map(d=>({title:d.title,author:(d.author_name||[]).join(', '),pages:d.number_of_pages_median||'',isbn:(d.isbn||[])[0]||'',pub:String(d.first_publish_year||''),cover:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`:''}));
 }
 try{localStorage.removeItem('reading-log-ttb')}catch(e){}
-const hintText=()=>'책 정보는 Google Books와 Open Library에서 찾고, 표지는 교보문고 표지를 먼저 보여 줘요.';
+const KKK='reading-log-kakao';
+let kk='';try{kk=localStorage.getItem(KKK)||''}catch(e){}
+async function searchKakao(q,key=kk){
+  const isbn=q.replace(/[-\s]/g,'');
+  const r=await fetch('https://dapi.kakao.com/v3/search/book?size=30&query='+encodeURIComponent(/^\d{10,13}$/.test(isbn)?isbn:q)+(/^\d{10,13}$/.test(isbn)?'&target=isbn':''),{headers:{Authorization:'KakaoAK '+key}});
+  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}throw new Error(r.status===401?'키가 올바르지 않아요':r.status===403?'이 키로는 책 검색을 쓸 수 없어요'+(m?' ('+m+')':''):'오류 '+r.status)}
+  const j=await r.json();
+  return (j.documents||[]).map(d=>({title:d.title,author:(d.authors||[]).join(', '),pages:'',isbn:(d.isbn||'').split(' ').find(x=>x.length===13)||(d.isbn||'').trim(),pub:(d.publisher||'')+' '+(d.datetime||'').slice(0,4),cover:d.thumbnail||''}));
+}
+const hintText=()=>kk?'카카오 책 검색에서 찾아요. 표지는 교보문고 표지를 먼저 보여 줘요.':'지금은 Google Books와 Open Library에서 찾아요. 한국 책이 잘 안 나오면 설정에서 카카오 키를 넣어 주세요.';
 let found=[];
 $('#searchForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('#sq').value.trim();if(!q)return;
   $('#sHint').textContent='찾는 중…';$('#results').innerHTML='';
-  found=[];
-  try{found=await searchGoogle(q)}catch(err){}
-  if(!found.length){try{found=await searchOL(q)}catch(err){}}
+  found=[];const errs=[];
+  if(kk){try{found=await searchKakao(q)}catch(err){errs.push('카카오: '+err.message)}}
+  if(!found.length){try{found=await searchGoogle(q)}catch(err){errs.push('Google Books: '+(/429/.test(err.message)?'오늘 무료 사용량이 다 찼어요':err.message))}}
+  if(!found.length){try{found=await searchOL(q)}catch(err){errs.push('Open Library: '+err.message)}}
   found.sort((a,b)=>((isbn13(b)||b.cover)?1:0)-((isbn13(a)||a.cover)?1:0));
-  $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:'검색 결과가 없어요. 인터넷 연결을 확인하거나 직접 입력해 주세요.';
+  $('#sHint').textContent=found.length?`${found.length}권을 찾았어요. 표지가 맞는 판을 골라 주세요.`:('검색 결과가 없어요.'+(errs.length?' '+errs.join(' / ')+'.':'')+(kk?' 직접 입력할 수도 있어요.':' 설정에서 카카오 키를 넣으면 한국 책을 잘 찾아요.'));
   $('#results').innerHTML=found.map((b,i)=>`<div class="res"><div class="cover">${coverHTML(b)}</div><div><b>${esc(b.title)}</b><small>${esc(b.author)} · ${esc(b.pub)}</small></div><button class="btn" data-pick="${i}">추가</button></div>`).join('');
 });
 $('#results').addEventListener('click',e=>{
@@ -332,7 +353,12 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{cons
 
 /* --- 공통 --- */
 $('#addBtn').onclick=()=>{$('#sHint').textContent=hintText();$('#results').innerHTML='';$('#sq').value='';$('#dlgAdd').showModal();$('#sq').focus()};
-$('#backupBtn').onclick=()=>$('#dlgBackup').showModal();
+$('#backupBtn').onclick=()=>{$('#kkKey').value=kk;$('#dlgBackup').showModal()};
+$('#kkSave').onclick=()=>{kk=$('#kkKey').value.trim();try{kk?localStorage.setItem(KKK,kk):localStorage.removeItem(KKK)}catch(e){}$('#kkMsg').textContent=kk?'저장했어요. 이제 카카오에서 먼저 찾아요.':'키를 지웠어요.'};
+$('#kkTest').onclick=async()=>{const k=$('#kkKey').value.trim();if(!k){$('#kkMsg').textContent='키를 먼저 붙여 넣어 주세요.';return}
+  $('#kkMsg').textContent='확인하는 중…';
+  try{const r=await searchKakao('채식주의자',k);$('#kkMsg').textContent=r.length?`연결됐어요. 예: ${r[0].title} (${r[0].author}). 저장을 눌러 주세요.`:'연결은 됐지만 결과가 비어 있어요.'}
+  catch(err){$('#kkMsg').textContent='연결 실패: '+(err.message==='Failed to fetch'?'인터넷 연결 또는 카카오 접속이 막혔어요':err.message)}};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#tabs').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render()}});
 $('#shelf').addEventListener('click',e=>{const b=e.target.closest('.book,.spine');if(b)openBook(b.dataset.id)});
